@@ -22,9 +22,27 @@ Configure SQL Server connections for each API; the Clean Architecture sample als
 
 ## Service result pattern
 
-Both architectures expose `ServiceResult<T>` and `ServiceResult`. The factories `Success`, `SuccessAsCreated`, and `Fail` return either a nested sealed `Succeeded` or `Failed` record. Only a success contains typed data; only a failure contains errors.
+Both architectures expose `ServiceResult<T>` and `ServiceResult` as sealed-record based discriminated outcomes for .NET 10/C# 14.
 
-Each application's `CustomBaseController` translates the result to an HTTP response through pattern matching. Existing HTTP payloads with `data` and `errorMessages` properties are retained for compatibility.
+- `Success(...)` / `SuccessAsCreated(...)`: returns `Succeeded` with the supplied data.
+- `SuccessWithWarnings(data, warnings, message?)`: returns `Succeeded` **with one or more warnings**.
+- `Warning(data, message)` and `Warning(message)`: compatibility factories that also return `Succeeded` (HTTP **200** by default). A generic warning without data has `HasData = false`.
+- `Fail(...)`: returns `Failed` with errors, optionally including partial data.
+- `IsSuccess` indicates the operation's outcome, while `MessageType` indicates how the message should be presented. A warning does not mean failure.
+- Successful status codes must be 2xx; failed status codes must be 4xx/5xx. A warning cannot be sent with 204/205 because those responses cannot include warning bodies.
+
+Example:
+
+```csharp
+var saved = ServiceResult<int>.Warning(42, "Saved, but email was not sent.");
+// saved.IsSuccess == true
+// saved.MessageType == MessageTypeEnum.Warning
+// saved.Warnings == ["Saved, but email was not sent."]
+```
+
+Each API's `CustomBaseController` delegates HTTP conversion to `ServiceResultExtensions`. Existing HTTP properties `data` and `errorMessages` remain in the JSON response. The response additionally includes `message`, `isSuccess`, and `warnings`.
+
+Call-site migration: `Warning(..., HttpStatusCode.BadRequest)` now fails fast; change these to a 2xx code or use `Fail(...)` for genuine failures. Public result properties are read-only; use factories rather than object initializers.
 
 ## Migration notes
 
