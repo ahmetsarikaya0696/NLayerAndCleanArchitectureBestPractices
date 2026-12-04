@@ -22,7 +22,7 @@ public class ServiceResultTests
         var result = App.Services.ServiceResult<string>.Fail("Missing", HttpStatusCode.NotFound);
         var failure = Assert.IsType<App.Services.ServiceResult<string>.Failed>(result);
         Assert.Equal(HttpStatusCode.NotFound, failure.StatusCode);
-        Assert.Equal("Missing", Assert.Single(failure.ErrorMessages));
+        Assert.Equal("Missing", Assert.Single(failure.ErrorMessages!));
     }
 
     [Fact]
